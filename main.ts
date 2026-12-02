@@ -9,7 +9,10 @@
 //   - A position exits on the first of: +120 bps take-profit from its entry
 //     close, a 100 bps trailing stop from its peak close, or the 120-minute
 //     return turning below -40 bps.
-//   - At most two positions at once, each at most 50% of equity (the cap).
+//   - A symbol sold on one batch is not re-entered on that same batch: its
+//     first tranche would size against the weight room of the position still
+//     held (the sell only fills at the next open), so it would come back
+//     crippled. It may re-enter from the next batch, with the proceeds in cash.
 //   - The evening is toxic on the dev window (every strategy lost money
 //     22:00-04:00 UTC, when the pools trade with no market behind them): the
 //     bot flattens everything at 22:00 UTC and takes no new entries until
@@ -101,6 +104,11 @@ function onBatch(state: BarsState, batch: Batch): OrderInput[] {
 
   const held = new Set(state.positions.keys());
   let cashLeft = state.cash;
+  // Symbols sold on this batch: re-entering one the same minute would size
+  // its first tranche against the weight room of the position still held
+  // (the sell only fills at the next open), so it comes back crippled.
+  // Wait one batch instead; the sell's proceeds are in cash by then.
+  const exitedThisBatch = new Set<string>();
 
   // Exits first, then the next tranche of a position still building.
   for (const { symbol } of state.hello.symbols) {
@@ -122,6 +130,7 @@ function onBatch(state: BarsState, batch: Batch): OrderInput[] {
       orders.push({ side: 'sell', symbol, qty: pos.qty, max_slippage_bps: MAX_SLIPPAGE_BPS });
       trade.delete(symbol);
       held.delete(symbol);
+      exitedThisBatch.add(symbol);
       continue;
     }
     // Still building: buy the next tranche, one per batch, in active hours.
@@ -140,7 +149,7 @@ function onBatch(state: BarsState, batch: Batch): OrderInput[] {
   // Entries: trailing 120-minute return at or above +20 bps, in active hours.
   if (held.size < MAX_POSITIONS && !NO_ENTRY_HOURS.has(hour) && seq >= LOOKBACK_BARS) {
     for (const { symbol } of state.hello.symbols) {
-      if (held.has(symbol)) continue;
+      if (held.has(symbol) || exitedThisBatch.has(symbol)) continue;
       const close = state.close(symbol);
       if (close === null) continue;
       const ret = trailingReturn(symbol, seq);
