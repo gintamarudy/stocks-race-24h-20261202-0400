@@ -36,10 +36,12 @@ blocks (every block positive):
 - Net PnL: **+$11.37** on $1,000 start (return +1.14%)
 - Trades: **36** (≥20 race guardrail, with margin)
 - Max drawdown: **1.4%** (≤25% race guardrail)
-- Fees paid: **$1.53**
+- Win rate: **66.7%** (6 of 9 round trips)
+- Fees paid: **$9.08**
 - Per-6-hour block PnL: +$1.84 / +$8.46 / +$2.94 / $0.00
-- Determinism: two executions, action logs byte-identical (L1 regrade
-  reproduced)
+- Determinism: two independent grade-local runs, action logs byte-identical
+  (`action_log_sha256 6f8569ab882795c30971b0b0e7754bb5f0bc90ff4f7ddceb180f3913a814e388`)
+- 0 rejected orders; constraints compliant (trades, drawdown)
 
 ## Run it
 
